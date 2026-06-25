@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VPH Global — Simulador Epidemiológico 1950–2026</title>
+  <meta name="description" content="Simulador epidemiológico interactivo del Virus del Papiloma Humano (VPH). Explora la evolución global de la infección desde 1950 hasta 2026, con datos reales y modelos matemáticos de prevalencia y vacunación.">
+
+  <!-- Google Fonts: Space Grotesk + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <!-- FontAwesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Leaflet.js CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- Estilos locales -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       NAVBAR
+  ═══════════════════════════════════════════════════════════ -->
+  <nav class="navbar" role="navigation">
+    <div class="nav-brand">
+      <div class="brand-orb">
+        <i class="fa-solid fa-virus"></i>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">VPH<span class="brand-accent">Global</span></span>
+        <span class="brand-sub">Simulador Epidemiológico · 1950–2026</span>
+      </div>
+    </div>
+
+    <!-- Indicador de año — centro de la navbar -->
+    <div class="year-display" id="year-display">
+      <span class="year-digits" id="nav-year">1950</span>
+      <span class="year-era" id="nav-era">Pre-Vacuna</span>
+    </div>
+
+    <!-- Indicador de fase histórica -->
+    <div class="phase-badge" id="phase-badge">
+      <i class="fa-solid fa-circle-radiation"></i>
+      <span id="phase-text">Expansión Silenciosa</span>
+    </div>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       LAYOUT: SIDEBAR + ÁREA PRINCIPAL
+  ═══════════════════════════════════════════════════════════ -->
+  <div class="app-layout">
+
+    <!-- ── PANEL DE CONTROL ──────────────────────────────────── -->
+    <aside class="sidebar" id="sidebar" aria-label="Panel de controles">
+
+      <!-- Cabecera -->
+      <div class="sidebar-block sidebar-head">
+        <h2 class="sidebar-title">
+          <i class="fa-solid fa-sliders"></i> Parámetros
+        </h2>
+        <p class="sidebar-desc">Ajusta variables epidemiológicas y observa el impacto en tiempo real.</p>
+      </div>
+
+      <!-- ── SLIDER: AÑO ────────────────────────────── -->
+      <div class="sidebar-block">
+        <div class="ctrl-header">
+          <label for="sl-year" class="ctrl-label">
+            <i class="fa-solid fa-calendar-days ic-cyan"></i>
+            Línea de Tiempo
+          </label>
+          <span class="ctrl-val ctrl-val-year" id="disp-year">1950</span>
+        </div>
+        <input type="range" id="sl-year"
+               class="neon-slider sl-cyan"
+               min="1950" max="2026" value="1950" step="1"
+               oninput="onControl()">
+        <div class="ctrl-minmax">
+          <span>1950</span><span>2026</span>
+        </div>
+        <div class="milestone-row" id="milestone-row"></div>
+      </div>
+
+      <!-- ── SLIDER: TASA DE VACUNACIÓN ─────────────── -->
+      <div class="sidebar-block">
+        <div class="ctrl-header">
+          <label for="sl-vacc" class="ctrl-label">
+            <i class="fa-solid fa-syringe ic-purple"></i>
+            Cobertura Vacunal Global
+          </label>
+          <span class="ctrl-val ctrl-val-vacc" id="disp-vacc">0%</span>
+        </div>
+        <input type="range" id="sl-vacc"
+               class="neon-slider sl-purple"
+               min="0" max="100" value="0" step="1"
+               oninput="onControl()">
+        <div class="ctrl-minmax">
+          <span>0 % (Sin vacuna)</span><span>100 % (Erradicación)</span>
+        </div>
+        <p class="ctrl-hint" id="vacc-hint">Disponible a partir de 2006 (vacuna cuadrivalente Gardasil®).</p>
+      </div>
+
+      <!-- ── SLIDER: EFICACIA DEL TAMIZAJE ──────────── -->
+      <div class="sidebar-block">
+        <div class="ctrl-header">
+          <label for="sl-screen" class="ctrl-label">
+            <i class="fa-solid fa-microscope ic-magenta"></i>
+            Eficacia del Tamizaje
+          </label>
+          <span class="ctrl-val ctrl-val-screen" id="disp-screen">20%</span>
+        </div>
+        <input type="range" id="sl-screen"
+               class="neon-slider sl-magenta"
+               min="0" max="100" value="20" step="1"
+               oninput="onControl()">
+        <div class="ctrl-minmax">
+          <span>0 % (Sin cribado)</span><span>100 % (Detección total)</span>
+        </div>
+        <p class="ctrl-hint">Papanicolaou + pruebas de ADN viral. Reduce mortalidad por cáncer cervicouterino.</p>
+      </div>
+
+      <!-- ── KPIs GLOBALES ───────────────────────────── -->
+      <div class="sidebar-block">
+        <div class="ctrl-label" style="margin-bottom:.65rem">
+          <i class="fa-solid fa-chart-pie ic-cyan"></i>
+          Métricas Globales
+        </div>
+
+        <div class="kpi-stack">
+          <!-- Prevalencia Global -->
+          <div class="kpi-row kpi-purple">
+            <div class="kpi-left">
+              <i class="fa-solid fa-bacteria"></i>
+              <span class="kpi-name">Prevalencia VPH</span>
+            </div>
+            <div class="kpi-right">
+              <span class="kpi-val" id="kpi-prevalence">—</span>
+              <span class="kpi-unit">% pob. global</span>
+            </div>
+          </div>
+
+          <!-- Casos cáncer anuales -->
+          <div class="kpi-row kpi-magenta">
+            <div class="kpi-left">
+              <i class="fa-solid fa-ribbon"></i>
+              <span class="kpi-name">Casos Cáncer/año</span>
+            </div>
+            <div class="kpi-right">
+              <span class="kpi-val" id="kpi-cancer">—</span>
+              <span class="kpi-unit">miles</span>
+            </div>
+          </div>
+
+          <!-- Inmunizados -->
+          <div class="kpi-row kpi-cyan">
+            <div class="kpi-left">
+              <i class="fa-solid fa-shield-virus"></i>
+              <span class="kpi-name">Inmunizados</span>
+            </div>
+            <div class="kpi-right">
+              <span class="kpi-val" id="kpi-immune">—</span>
+              <span class="kpi-unit">% pob. global</span>
+            </div>
+          </div>
+
+          <!-- Muertes evitadas (sólo post-2006) -->
+          <div class="kpi-row kpi-green">
+            <div class="kpi-left">
+              <i class="fa-solid fa-heart-pulse"></i>
+              <span class="kpi-name">Muertes Evitadas</span>
+            </div>
+            <div class="kpi-right">
+              <span class="kpi-val" id="kpi-saved">—</span>
+              <span class="kpi-unit">miles/año</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── REGIÓN SELECCIONADA ────────────────────── -->
+      <div class="sidebar-block region-block" id="region-block">
+        <div class="region-header">
+          <span class="region-dot" id="reg-dot"></span>
+          <span class="region-name" id="reg-name">Haz clic en una región del mapa</span>
+        </div>
+        <div class="region-stats" id="region-stats" style="display:none">
+          <div class="rstat">
+            <span class="rstat-l">Prevalencia</span>
+            <span class="rstat-v" id="rs-prev">—</span>
+          </div>
+          <div class="rstat">
+            <span class="rstat-l">Vacunación</span>
+            <span class="rstat-v" id="rs-vacc">—</span>
+          </div>
+          <div class="rstat">
+            <span class="rstat-l">Cáncer Cx/año</span>
+            <span class="rstat-v" id="rs-cancer">—</span>
+          </div>
+          <div class="rstat">
+            <span class="rstat-l">Riesgo</span>
+            <span class="rstat-v" id="rs-risk">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PLAY / RESET ───────────────────────────── -->
+      <div class="sidebar-block play-block">
+        <button class="btn-play" id="btn-play" onclick="togglePlay()">
+          <i class="fa-solid fa-play" id="play-icon"></i>
+          <span id="play-label">Reproducir Historia</span>
+        </button>
+        <button class="btn-reset" onclick="resetSim()" title="Reiniciar">
+          <i class="fa-solid fa-rotate-left"></i>
+        </button>
+      </div>
+
+    </aside>
+
+    <!-- ── ÁREA PRINCIPAL: MAPA + GRÁFICO ───────────────────── -->
+    <main class="main-area">
+
+      <!-- Mapa Leaflet -->
+      <div class="map-wrap">
+        <div class="map-toolbar">
+          <h2 class="map-title">
+            <i class="fa-solid fa-earth-americas"></i>
+            Distribución Global del VPH
+          </h2>
+          <div class="legend-bar">
+            <span class="leg-label">Baja</span>
+            <div class="leg-gradient"></div>
+            <span class="leg-label">Alta prevalencia</span>
+          </div>
+        </div>
+        <div id="map" aria-label="Mapa epidemiológico mundial del VPH"></div>
+      </div>
+
+      <!-- Gráfico de tendencia temporal -->
+      <div class="chart-wrap">
+        <div class="chart-toolbar">
+          <h2 class="chart-title">
+            <i class="fa-solid fa-chart-line"></i>
+            Tendencia Epidemiológica 1950–2026
+          </h2>
+          <div class="chart-pills" id="chart-pills">
+            <div class="cpill" style="--dot:#c084fc">Prevalencia %</div>
+            <div class="cpill" style="--dot:#f472b6">Cáncer (miles/año)</div>
+            <div class="cpill" style="--dot:#34d399">Inmunizados %</div>
+          </div>
+        </div>
+        <div class="chart-inner">
+          <canvas id="epiChart" aria-label="Gráfico de tendencia epidemiológica VPH"></canvas>
+        </div>
+      </div>
+
+    </main>
+  </div><!-- /app-layout -->
+
+  <!-- Leaflet.js -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Lógica principal -->
+  <script src="app.js"></script>
+</body>
+</html>
